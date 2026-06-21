@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Panel ESP32</title>
+<style>
+  :root {
+    --bg: #efe6cf;
+    --panel: #faf5e7;
+    --border: #ddcfa8;
+    --text: #2b2118;
+    --muted: #8a7c63;
+    --vino: #6e1423;
+    --vino-dark: #4e0e19;
+    --vino-soft: #f1dde0;
+    --ok: #4a6b4f;
+    --ok-soft: #e3ebe1;
+    --mono: 'JetBrains Mono', 'Courier New', monospace;
+    --shadow: 0 1px 2px rgba(43,33,24,0.06), 0 10px 28px rgba(43,33,24,0.10);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Georgia', 'Iowan Old Style', -apple-system, 'Segoe UI', sans-serif;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+
+  .panel {
+    width: 100%;
+    max-width: 440px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    overflow: hidden;
+    box-shadow: var(--shadow);
+  }
+
+  .header {
+    background: var(--vino);
+    padding: 28px 32px 22px;
+    color: #f3e9da;
+  }
+
+  .eyebrow {
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+    font-size: 11px;
+    letter-spacing: 0.16em;
+    color: #d9b9bd;
+    text-transform: uppercase;
+    margin: 0 0 6px;
+  }
+
+  h1 {
+    font-size: 26px;
+    margin: 0;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    font-family: 'Georgia', serif;
+  }
+
+  .body-content {
+    padding: 28px 32px 32px;
+  }
+
+  .status-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px;
+    background: #f3ecd9;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin-bottom: 24px;
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+    font-size: 13px;
+    color: var(--text);
+  }
+
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #c7b88c;
+    transition: background 0.2s, box-shadow 0.2s;
+    flex-shrink: 0;
+  }
+
+  .dot.connected {
+    background: var(--ok);
+    box-shadow: 0 0 0 4px var(--ok-soft);
+  }
+
+  .dot.connecting {
+    background: #b8842f;
+    box-shadow: 0 0 0 4px #f1e3c8;
+  }
+
+  button {
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+    border: none;
+    cursor: pointer;
+    transition: transform 0.08s ease, opacity 0.15s ease, background 0.15s ease;
+  }
+
+  button:active { transform: scale(0.98); }
+  button:disabled { opacity: 0.42; cursor: not-allowed; transform: none; }
+
+  #connectBtn {
+    width: 100%;
+    padding: 14px;
+    border-radius: 10px;
+    background: var(--vino);
+    color: #f7eee2;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    margin-bottom: 28px;
+  }
+
+  #connectBtn:hover:not(:disabled) { background: var(--vino-dark); }
+
+  .section-label {
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--vino);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin: 0 0 12px;
+  }
+
+  .lcd-section {
+    padding-top: 4px;
+  }
+
+  #lcdInput {
+    width: 100%;
+    padding: 13px 14px;
+    border-radius: 10px;
+    background: #f3ecd9;
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-size: 14px;
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+    margin-bottom: 12px;
+  }
+
+  #lcdInput::placeholder { color: #a99a78; }
+
+  #lcdInput:focus {
+    outline: none;
+    border-color: var(--vino);
+    background: #faf6ea;
+  }
+
+  #lcdInput:disabled { opacity: 0.5; }
+
+  #sendBtn {
+    width: 100%;
+    padding: 14px 0;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 700;
+    background: var(--vino);
+    color: #f7eee2;
+  }
+
+  #sendBtn:hover:not(:disabled) { background: var(--vino-dark); }
+
+  .hint {
+    margin-top: 14px;
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.5;
+    background: #f3ecd9;
+    border: 1px dashed var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+
+  .log {
+    margin-top: 22px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--muted);
+    line-height: 1.7;
+    max-height: 90px;
+    overflow-y: auto;
+  }
+</style>
+</head>
+<body>
+
+<div class="panel">
+  <div class="header">
+    <p class="eyebrow">Control remoto &middot; BLE</p>
+    <h1>Panel ESP32</h1>
+  </div>
+
+  <div class="body-content">
+    <div class="status-row">
+      <div class="dot" id="dot"></div>
+      <span id="statusText">Sin conexión</span>
+    </div>
+
+    <button id="connectBtn">Conectar con ESP32_LED_BLE</button>
+
+    <div class="lcd-section">
+      <p class="section-label">Pantalla LCD</p>
+      <input type="text" id="lcdInput" maxlength="32" placeholder="Escribe el texto a mostrar...">
+      <button id="sendBtn" disabled>Enviar a LCD</button>
+      <p class="hint">El botón físico en el ESP32 borra la pantalla y enciende el LED rojo unos segundos como confirmación.</p>
+    </div>
+
+    <div class="log" id="log"></div>
+  </div>
+</div>
+
+<script>
+  // Deben coincidir EXACTAMENTE con los UUIDs del código del ESP32
+  const SERVICE_UUID = '4fafc201-1fb5-459e-8fcc-c5c9c331914b';
+  const CHARACTERISTIC_UUID = 'beb5483e-36e1-4688-b7f5-ea07361b26a8';
+
+  let characteristic = null;
+
+  const dot = document.getElementById('dot');
+  const statusText = document.getElementById('statusText');
+  const connectBtn = document.getElementById('connectBtn');
+  const lcdInput = document.getElementById('lcdInput');
+  const sendBtn = document.getElementById('sendBtn');
+  const log = document.getElementById('log');
+
+  function addLog(msg) {
+    const time = new Date().toLocaleTimeString();
+    log.innerHTML = `[${time}] ${msg}<br>` + log.innerHTML;
+  }
+
+  connectBtn.addEventListener('click', async () => {
+    try {
+      dot.className = 'dot connecting';
+      statusText.textContent = 'Buscando dispositivo...';
+      connectBtn.disabled = true;
+
+      const device = await navigator.bluetooth.requestDevice({
+        filters: [{ services: [SERVICE_UUID] }]
+      });
+
+      addLog(`Dispositivo encontrado: ${device.name}`);
+      statusText.textContent = 'Conectando...';
+
+      device.addEventListener('gattserverdisconnected', onDisconnected);
+
+      const server = await device.gatt.connect();
+      const service = await server.getPrimaryService(SERVICE_UUID);
+      characteristic = await service.getCharacteristic(CHARACTERISTIC_UUID);
+
+      dot.className = 'dot connected';
+      statusText.textContent = `Conectado a ${device.name}`;
+      sendBtn.disabled = false;
+      connectBtn.textContent = 'Conectado';
+      addLog('Conexión establecida');
+
+    } catch (error) {
+      dot.className = 'dot';
+      statusText.textContent = 'Error al conectar';
+      connectBtn.disabled = false;
+      addLog(`Error: ${error.message}`);
+    }
+  });
+
+  function onDisconnected() {
+    dot.className = 'dot';
+    statusText.textContent = 'Sin conexión';
+    connectBtn.disabled = false;
+    connectBtn.textContent = 'Conectar con ESP32_LED_BLE';
+    sendBtn.disabled = true;
+    characteristic = null;
+    addLog('Dispositivo desconectado');
+  }
+
+  async function sendCommand(cmd) {
+    if (!characteristic) return;
+    try {
+      const encoder = new TextEncoder();
+      await characteristic.writeValue(encoder.encode(cmd));
+      addLog(`Enviado: ${cmd}`);
+    } catch (error) {
+      addLog(`Error al enviar: ${error.message}`);
+    }
+  }
+
+  sendBtn.addEventListener('click', () => {
+    const texto = lcdInput.value;
+    sendCommand('LCD:' + texto);
+  });
+
+  lcdInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      sendBtn.click();
+    }
+  });
+</script>
+
+</body>
+</html>
